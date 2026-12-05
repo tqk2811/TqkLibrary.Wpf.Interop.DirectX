@@ -16,13 +16,6 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 - **Vì sao**: phòng treo UI nếu hàng AB cạn vì lý do khác.
 - **Ngày ghi**: 2026-12-06.
 
-### [Vừa] Đặt `OnRender = null` không gỡ được callback cũ
-
-- **Vấn đề**: `RenderChanged` chỉ gán `_helper.RenderD2D` khi `NewValue is OnRenderDelegate`; với giá trị `null` thì helper vẫn giữ delegate cũ.
-- **Vị trí**: `src/TqkLibrary.Wpf.Interop.DirectX/D3D11Image.cs:53-59`.
-- **Vì sao**: muốn tắt render hoặc nhả object renderer (tránh giữ tham chiếu, chặn GC) bằng cách bỏ binding thì vẫn bị gọi tiếp.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Vừa] `InitSurfaces` lỗi giữa chừng làm rò queue/producer/consumer
 
 - **Vấn đề**: `InitSurfaces` tạo lần lượt `m_ABQueue`, `m_BAQueue` và 4 producer/consumer; bước nào lỗi thì `goto Cleanup` mà không giải phóng những thứ đã tạo, và `m_areSurfacesInitialized` vẫn là `false`. Phía C#, `CleanupD3D` chỉ gọi `CleanupSurfaces` khi cờ đó là `true`, nên các con trỏ đã tạo bị bỏ qua, và lần `InitSurfaces` sau ghi đè lên chúng.

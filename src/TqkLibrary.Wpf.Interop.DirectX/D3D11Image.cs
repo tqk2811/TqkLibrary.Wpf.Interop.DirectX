@@ -52,9 +52,10 @@ namespace TqkLibrary.Wpf.Interop.DirectX
                 new UIPropertyMetadata(null, RenderChanged));
         static void RenderChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
         {
-            if (sender is D3D11Image d3D11Image && args.NewValue is OnRenderDelegate onRenderDelegate)
+            // NewValue may be null (binding cleared): the helper must drop the old callback too.
+            if (sender is D3D11Image d3D11Image && d3D11Image._helper != null)
             {
-                if (d3D11Image._helper != null) d3D11Image._helper.RenderD2D = onRenderDelegate;
+                d3D11Image._helper.RenderD2D = args.NewValue as OnRenderDelegate;
             }
         }
         /// <summary>
