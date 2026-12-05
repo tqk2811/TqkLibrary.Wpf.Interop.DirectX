@@ -16,13 +16,6 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 - **Vì sao**: phòng treo UI nếu hàng AB cạn vì lý do khác.
 - **Ngày ghi**: 2026-12-06.
 
-### [Vừa] `InitSurfaces` lỗi giữa chừng làm rò queue/producer/consumer
-
-- **Vấn đề**: `InitSurfaces` tạo lần lượt `m_ABQueue`, `m_BAQueue` và 4 producer/consumer; bước nào lỗi thì `goto Cleanup` mà không giải phóng những thứ đã tạo, và `m_areSurfacesInitialized` vẫn là `false`. Phía C#, `CleanupD3D` chỉ gọi `CleanupSurfaces` khi cờ đó là `true`, nên các con trỏ đã tạo bị bỏ qua, và lần `InitSurfaces` sau ghi đè lên chúng.
-- **Vị trí**: `src/TqkLibrary.Wpf.Interop.DirectX.Native/Exports.cpp:118-144`, `src/TqkLibrary.Wpf.Interop.DirectX/SurfaceQueueInteropHelper.cs:122-133`.
-- **Vì sao**: khi lỗi tạm (device lost, kích thước không hợp lệ) xảy ra lặp lại thì rò COM object D3D9/D3D10 và bộ nhớ GPU. Nên cho `CleanupD3D` luôn gọi `CleanupSurfaces` (hàm này đã an toàn với con trỏ null).
-- **Ngày ghi**: 2026-11-30.
-
 ### [Thấp] `SetDllDirectory` (DEBUG) khai báo sai calling convention và ném lỗi trong static ctor
 
 - **Vấn đề**: P/Invoke `Kernel32.SetDllDirectory` khai báo `CallingConvention.Cdecl`, trong khi hàm thật là `stdcall`; chạy x86 sẽ lệch stack. Ngoài ra static ctor ném `InvalidOperationException` nếu gọi thất bại, nên mọi lệnh gọi native đều ra `TypeInitializationException`.

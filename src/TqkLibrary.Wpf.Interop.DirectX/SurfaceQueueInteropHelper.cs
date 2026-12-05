@@ -121,10 +121,9 @@ namespace TqkLibrary.Wpf.Interop.DirectX
 
         void CleanupD3D()
         {
-            if (m_native.m_areSurfacesInitialized)
-            {
-                CleanupSurfaces();
-            }
+            // Always release: a failed InitSurfaces leaves m_areSurfacesInitialized false but may
+            // already have created some queues/producers/consumers. ReleaseInterface is null-safe.
+            CleanupSurfaces();
 
             m_native.m_isD3DInitialized = false;
 
