@@ -183,10 +183,18 @@ HRESULT QueueHelper_GetSurface9(SurfaceQueueInterop& surfaceQueueInterop, QueueH
 {
 	HRESULT hr = S_OK;
 
-	// Produce the surface
-	hr = surfaceQueueInterop.m_BAProducer->Enqueue(queueHelperStruct.pDXGISurface, NULL, NULL, SURFACE_QUEUE_FLAG_DO_NOT_WAIT);
-	//if (FAILED(hr)) 
-	//	PRINT_FAILED(hr);//don't care failed
+	// Produce the surface. Fall back to the raw dequeued pointer when QueryInterface failed in
+	// QueueHelper_GetDXGISurface, so a dequeued surface always goes back around the queues.
+	IUnknown* pDXGISurface = queueHelperStruct.pDXGISurface
+		? static_cast<IUnknown*>(queueHelperStruct.pDXGISurface)
+		: queueHelperStruct.pUnkDXGISurface;
+	if (!pDXGISurface)
+		return PRINT_FAILED(E_POINTER);
+
+	hr = surfaceQueueInterop.m_BAProducer->Enqueue(pDXGISurface, NULL, NULL, SURFACE_QUEUE_FLAG_DO_NOT_WAIT);
+	// DXGI_ERROR_WAS_STILL_DRAWING: enqueued but not flushed yet, the Flush below handles it.
+	if (FAILED(hr) && hr != DXGI_ERROR_WAS_STILL_DRAWING)
+		return PRINT_FAILED(hr);
 
 	// Flush the BA queue
 	hr = surfaceQueueInterop.m_BAProducer->Flush(0 /* wait, *not* SURFACE_QUEUE_FLAG_DO_NOT_WAIT*/, NULL);
@@ -212,10 +220,18 @@ HRESULT QueueHelper_GetSurface9(SurfaceQueueInterop& surfaceQueueInterop, QueueH
 HRESULT QueueHelper_ABProducerEnqueueTexture9(SurfaceQueueInterop& surfaceQueueInterop, QueueHelperStruct& queueHelperStruct)
 {
 	HRESULT hr = S_OK;
-	// Produce Surface
-	hr = surfaceQueueInterop.m_ABProducer->Enqueue(queueHelperStruct.pTexture9, &queueHelperStruct.count, sizeof(int), SURFACE_QUEUE_FLAG_DO_NOT_WAIT);
-	//if (FAILED(hr)) 
-	//	PRINT_FAILED(hr);//don't care failed
+	// Produce Surface. Fall back to the raw dequeued pointer when QueryInterface failed in
+	// QueueHelper_GetSurface9, so a dequeued texture always goes back to the AB queue.
+	IUnknown* pTexture9 = queueHelperStruct.pTexture9
+		? static_cast<IUnknown*>(queueHelperStruct.pTexture9)
+		: queueHelperStruct.pUnkTexture9;
+	if (!pTexture9)
+		return PRINT_FAILED(E_POINTER);
+
+	hr = surfaceQueueInterop.m_ABProducer->Enqueue(pTexture9, &queueHelperStruct.count, sizeof(int), SURFACE_QUEUE_FLAG_DO_NOT_WAIT);
+	// DXGI_ERROR_WAS_STILL_DRAWING: enqueued but not flushed yet, the next Flush handles it.
+	if (FAILED(hr) && hr != DXGI_ERROR_WAS_STILL_DRAWING)
+		return PRINT_FAILED(hr);
 
 	// Flush the AB queue - use "do not wait" here, we'll block at the top of the *next* call if we need to
 	hr = surfaceQueueInterop.m_ABProducer->Flush(SURFACE_QUEUE_FLAG_DO_NOT_WAIT, NULL);

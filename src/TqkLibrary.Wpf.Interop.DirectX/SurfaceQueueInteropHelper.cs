@@ -211,14 +211,25 @@ namespace TqkLibrary.Wpf.Interop.DirectX
                 return;
 
             QueueHelperStruct queueHelperStruct = new QueueHelperStruct();
+            // Set when a dequeued surface could not be sent back around the AB/BA queues. With
+            // NumSurfaces = 1 the AB queue would then stay empty and every later frame would fail
+            // to dequeue, so the surfaces are recreated instead.
+            bool isQueueBroken = false;
             m_d3dImage.Lock();
             try
             {
                 int hr = NativeWrapper.QueueHelper_GetDXGISurface(ref m_native, ref queueHelperStruct);
-                if (FAILED(hr))
+                if (queueHelperStruct.pUnkDXGISurface == IntPtr.Zero)
+                {
+                    // Nothing was dequeued: the AB queue is empty or broken.
+                    isQueueBroken = true;
                     return;
+                }
 
-                if (renderMode == QueueRenderMode.RenderDXGI)
+                // From here on a surface is dequeued: every path must hand it back to the queues.
+                bool isFrameValid = !FAILED(hr);
+
+                if (isFrameValid && renderMode == QueueRenderMode.RenderDXGI)
                 {
                     try
                     {
@@ -226,27 +237,45 @@ namespace TqkLibrary.Wpf.Interop.DirectX
                     }
                     catch (Exception ex)
                     {
-                        // Debug.WriteLine is [Conditional("DEBUG")] so it is stripped in Release;
-                        // referencing ex here keeps it "used" (avoids CS0168) without an #if.
+                        // Contract of OnRenderDelegate: skip this frame and continue; the exception is
+                        // only logged in DEBUG builds. Debug.WriteLine is [Conditional("DEBUG")] so it is
+                        // stripped in Release; referencing ex keeps it "used" (avoids CS0168).
                         Debug.WriteLine($"{ex.GetType().FullName}: {ex.Message}, {ex.StackTrace}");
-                        hr = E_FAIL;
-                        return;
+                        isFrameValid = false;
                     }
                 }
 
                 hr = NativeWrapper.QueueHelper_GetSurface9(ref m_native, ref queueHelperStruct);
-                if (FAILED(hr))
+                if (queueHelperStruct.pUnkTexture9 == IntPtr.Zero)
+                {
+                    // The surface never came out of the BA queue, so it cannot go back to AB.
+                    isQueueBroken = true;
                     return;
+                }
 
-                m_d3dImage.SetBackBuffer(D3DResourceType.IDirect3DSurface9, queueHelperStruct.pSurface9, true);
+                if (isFrameValid && !FAILED(hr) && queueHelperStruct.pSurface9 != IntPtr.Zero)
+                {
+                    try
+                    {
+                        m_d3dImage.SetBackBuffer(D3DResourceType.IDirect3DSurface9, queueHelperStruct.pSurface9, true);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"{ex.GetType().FullName}: {ex.Message}, {ex.StackTrace}");
+                    }
+                }
 
-                NativeWrapper.QueueHelper_ABProducerEnqueueTexture9(ref m_native, ref queueHelperStruct);
+                hr = NativeWrapper.QueueHelper_ABProducerEnqueueTexture9(ref m_native, ref queueHelperStruct);
+                if (FAILED(hr))
+                    isQueueBroken = true;
             }
             finally
             {
                 try { m_d3dImage.AddDirtyRect(new Int32Rect(0, 0, m_d3dImage.PixelWidth, m_d3dImage.PixelHeight)); } catch { }
                 m_d3dImage.Unlock();
                 NativeWrapper.QueueHelper_Release(ref queueHelperStruct);
+                if (isQueueBroken)
+                    CleanupSurfaces();
             }
         }
     }

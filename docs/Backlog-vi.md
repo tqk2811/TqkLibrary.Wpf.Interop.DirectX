@@ -2,13 +2,6 @@
 
 Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong cùng commit với bản sửa.
 
-### [Cao] Callback render ném lỗi một lần là UI thread treo vĩnh viễn ở frame sau
-
-- **Vấn đề**: `QueueHelper` dequeue surface từ hàng AB (`QueueHelper_GetDXGISurface`). Nếu `RenderToDXGI` ném exception thì nhánh `catch` `return` ngay, bỏ qua `QueueHelper_GetSurface9` (bước enqueue surface sang hàng BA) và `QueueHelper_ABProducerEnqueueTexture9` (bước trả surface về hàng AB). Hàng đợi chỉ có `NumSurfaces = 1`, nên lần `RequestRender` sau gọi `m_ABConsumer->Dequeue(..., INFINITE)` và chờ mãi trên UI thread. Hai nhánh `return` khi `QueryInterface`/`GetDesc` lỗi sau lúc dequeue thành công cũng gặp lỗi này.
-- **Vị trí**: `src/TqkLibrary.Wpf.Interop.DirectX/SurfaceQueueInteropHelper.cs:217-233`, `src/TqkLibrary.Wpf.Interop.DirectX.Native/Exports.cpp:165-177,197`, `desc.NumSurfaces = 1` ở `Exports.cpp:104`.
-- **Vì sao**: doc của `OnRenderDelegate` (`D3D11Image.cs:22-26`) hứa là "bỏ qua frame đó và chạy tiếp", nhưng thực tế ứng dụng đứng hình. Sau khi dequeue, mọi đường thoát đều phải trả surface về hàng đợi.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Vừa] Đặt `OnRender = null` không gỡ được callback cũ
 
 - **Vấn đề**: `RenderChanged` chỉ gán `_helper.RenderD2D` khi `NewValue is OnRenderDelegate`; với giá trị `null` thì helper vẫn giữ delegate cũ.
@@ -41,5 +34,5 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 
 - **Vấn đề**: repo chỉ có `samples/`, không có project test.
 - **Vị trí**: `src/`.
-- **Vì sao**: lỗi treo ở mục `[Cao]` tái hiện được bằng một test render offscreen với callback ném exception.
+- **Vì sao**: các lỗi ở đường render (vd callback ném exception làm surface kẹt ngoài hàng đợi, đã sửa 2026-12-06) chỉ kiểm được bằng tay; nên có test render offscreen (cần GPU + WPF) để chặn hồi quy.
 - **Ngày ghi**: 2026-11-30.
