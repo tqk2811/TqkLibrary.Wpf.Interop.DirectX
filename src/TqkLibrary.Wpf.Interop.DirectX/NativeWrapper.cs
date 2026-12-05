@@ -26,12 +26,15 @@ namespace TqkLibrary.Wpf.Interop.DirectX
                 baseDir,
                 Environment.Is64BitProcess ? "x64" : "x86");
 
-            bool r = SetDllDirectory(path);
-            if (!r)
-                throw new InvalidOperationException("Can't set Kernel32.SetDllDirectory");
+            // Don't throw from the static ctor: that would turn every native call into a
+            // TypeInitializationException. The DLL may still be found via the default search path.
+            if (!SetDllDirectory(path))
+                System.Diagnostics.Debug.WriteLine($"SetDllDirectory('{path}') failed: {Marshal.GetLastWin32Error()}");
         }
 
-        [DllImport("Kernel32.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
+        // Kernel32 exports are stdcall (WINAPI), not cdecl.
+        [DllImport("Kernel32.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Winapi, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetDllDirectory(string PathName);
 #endif
 

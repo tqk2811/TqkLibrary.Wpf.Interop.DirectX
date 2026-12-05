@@ -9,13 +9,6 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 - **Vì sao**: phòng treo UI nếu hàng AB cạn vì lý do khác.
 - **Ngày ghi**: 2026-12-06.
 
-### [Thấp] `SetDllDirectory` (DEBUG) khai báo sai calling convention và ném lỗi trong static ctor
-
-- **Vấn đề**: P/Invoke `Kernel32.SetDllDirectory` khai báo `CallingConvention.Cdecl`, trong khi hàm thật là `stdcall`; chạy x86 sẽ lệch stack. Ngoài ra static ctor ném `InvalidOperationException` nếu gọi thất bại, nên mọi lệnh gọi native đều ra `TypeInitializationException`.
-- **Vị trí**: `src/TqkLibrary.Wpf.Interop.DirectX/NativeWrapper.cs:16-35`.
-- **Vì sao**: chỉ ảnh hưởng bản DEBUG, nhưng gây khó khi debug x86.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Thấp] Field `m_shouldSkipRender` không bao giờ được bật
 
 - **Vấn đề**: cờ được kiểm trong `QueueHelper` nhưng cả C# lẫn native đều không có chỗ nào gán `true`.
