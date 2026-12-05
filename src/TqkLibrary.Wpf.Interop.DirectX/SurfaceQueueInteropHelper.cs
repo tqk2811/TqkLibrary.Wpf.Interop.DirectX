@@ -11,6 +11,8 @@ namespace TqkLibrary.Wpf.Interop.DirectX
         OnRenderDelegate m_renderD2D;
         D3DImage m_d3dImage;
         bool _disposed;
+        const int MaxConsecutiveQueueFailures = 3;
+        int m_consecutiveQueueFailures;
         //DependencyPropertyChangedEventHandler m_frontBufferAvailableChanged;
 
 
@@ -274,7 +276,24 @@ namespace TqkLibrary.Wpf.Interop.DirectX
                 m_d3dImage.Unlock();
                 NativeWrapper.QueueHelper_Release(ref queueHelperStruct);
                 if (isQueueBroken)
-                    CleanupSurfaces();
+                {
+                    // Recreating only the surfaces cannot recover from a removed D3D10 device
+                    // (D3D9Ex CheckDeviceState may still report OK), so after several consecutive
+                    // failures reset the whole D3D stack instead of looping every frame.
+                    if (++m_consecutiveQueueFailures >= MaxConsecutiveQueueFailures)
+                    {
+                        m_consecutiveQueueFailures = 0;
+                        CleanupD3D();
+                    }
+                    else
+                    {
+                        CleanupSurfaces();
+                    }
+                }
+                else
+                {
+                    m_consecutiveQueueFailures = 0;
+                }
             }
         }
     }

@@ -2,13 +2,6 @@
 
 Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong cùng commit với bản sửa.
 
-### [Vừa] Lỗi queue kéo dài làm mỗi frame `CleanupSurfaces` rồi tạo lại mãi, không reset D3D10
-
-- **Vấn đề**: khi D3D10 device bị removed mà `CheckDeviceState` của D3D9Ex vẫn OK, `Initialize()` không gọi `CleanupD3D`; Dequeue/Enqueue fail nên mỗi frame `isQueueBroken` → `CleanupSurfaces()` → tạo lại queue, không bao giờ thoát. Nên đếm số lần liên tiếp hoặc kiểm `GetDeviceRemovedReason` rồi `CleanupD3D()` sau N lần.
-- **Vị trí**: `src/TqkLibrary.Wpf.Interop.DirectX/SurfaceQueueInteropHelper.cs:~213-221, ~276-278`.
-- **Vì sao**: tốn CPU/GPU mỗi frame và không tự phục hồi khi device lost.
-- **Ngày ghi**: 2026-12-06.
-
 ### [Thấp] `Dequeue(..., INFINITE)` và `Flush` bỏ qua kết quả có thể chờ mãi
 
 - **Vấn đề**: `QueueHelper_GetDXGISurface` dequeue với `INFINITE`; nhánh phục hồi `pUnkDXGISurface == 0` chỉ chạy khi Dequeue trả lỗi, nếu consumer chờ semaphore thì UI treo. Kết quả `Flush` (Exports.cpp ~200, ~236) cũng bị bỏ qua. Nên dùng timeout hữu hạn và trả hr của Flush.
